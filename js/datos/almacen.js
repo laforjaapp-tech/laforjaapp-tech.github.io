@@ -45,6 +45,12 @@ let vigilante = null;
 export const vigilarCambios = fn => { vigilante = fn; };
 const avisar = (tipo, almacen, ids) => { try { vigilante?.(tipo, almacen, ids); } catch {} };
 
+// Acceso en pausa (clienta sin pago): la app abre y se ve todo, pero no se guarda ni se borra nada nuevo.
+// Los ajustes del aparato (persona elegida, avisos) sí se guardan. La función decide y avisa a la persona.
+let candado = null;
+export const ponerSoloLectura = fn => { candado = fn; };
+const cerrado = almacen => almacen !== 'ajustes' && !!candado?.(almacen);
+
 function abrir() {
   if (conexion) return conexion;
   conexion = new Promise((resolver, rechazar) => {
@@ -84,22 +90,25 @@ export const obtener = (almacen, id) => operar(almacen, 'readonly', s => s.get(i
 export const todos = (almacen) => operar(almacen, 'readonly', s => s.getAll());
 export const porAtleta = (almacen, atletaId) =>
   operar(almacen, 'readonly', s => s.index('atletaId').getAll(atletaId));
-export const borrar = (almacen, id) => operar(almacen, 'readwrite', s => s.delete(id)).then(r => { avisar('borrado', almacen, [id]); return r; });
+export const borrar = (almacen, id) => cerrado(almacen) ? Promise.resolve() : operar(almacen, 'readwrite', s => s.delete(id)).then(r => { avisar('borrado', almacen, [id]); return r; });
 export const porIndice = (almacen, indice, valor) =>
   operar(almacen, 'readonly', s => s.index(indice).getAll(valor));
 
 // Guarda o borra muchos registros en una sola transacción (menús y listas de compras)
 export async function guardarVarios(almacen, lista) {
+  if (cerrado(almacen)) return lista;
   const ahora = new Date().toISOString();
   for (const obj of lista) { if (!obj.id) obj.id = nuevoId(); obj.actualizado = ahora; if (!obj.creado) obj.creado = ahora; }
   if (lista.length) { await operar(almacen, 'readwrite', s => { lista.forEach(o => s.put(o)); return null; }); avisar('guardado', almacen, lista.map(o => o.id)); }
   return lista;
 }
 export async function borrarVarios(almacen, ids) {
+  if (cerrado(almacen)) return;
   if (ids.length) { await operar(almacen, 'readwrite', s => { ids.forEach(id => s.delete(id)); return null; }); avisar('borrado', almacen, ids); }
 }
 
 export async function guardar(almacen, obj) {
+  if (cerrado(almacen)) return obj;
   if (!obj.id) obj.id = nuevoId();
   obj.actualizado = new Date().toISOString();
   if (!obj.creado) obj.creado = obj.actualizado;

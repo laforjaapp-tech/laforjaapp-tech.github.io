@@ -46,9 +46,15 @@
         '<p class="subtitulo">Puede que tu dispositivo guarde una copia antigua o, en la computadora, que esté cerrado "Abrir LA FORJA". Tus datos no se borran.</p>' +
         '<div class="navegacion"><button class="btn" id="recargar-limpio">Actualizar y volver a abrir</button></div></section>';
       document.getElementById('recargar-limpio').onclick = function () {
-        var sw = 'serviceWorker' in navigator ? navigator.serviceWorker.getRegistrations().then(function (l) { return Promise.all(l.map(function (r) { return r.unregister(); })); }) : Promise.resolve();
-        var cc = 'caches' in window ? caches.keys().then(function (k) { return Promise.all(k.map(function (c) { return caches.delete(c); })); }) : Promise.resolve();
-        Promise.all([sw, cc]).then(function () { location.reload(); }, function () { location.reload(); });
+        // La copia del teléfono solo se borra si el servidor está sano (entrega el programa completo).
+        // Si el servidor falla o no hay internet, se conserva la copia y solo se vuelve a abrir.
+        var sano = fetch('js/app.js?comprobar=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok; }, function () { return false; });
+        sano.then(function (ok) {
+          if (!ok) { location.reload(); return; }
+          var sw = 'serviceWorker' in navigator ? navigator.serviceWorker.getRegistrations().then(function (l) { return Promise.all(l.map(function (r) { return r.unregister(); })); }) : Promise.resolve();
+          var cc = 'caches' in window ? caches.keys().then(function (k) { return Promise.all(k.map(function (c) { return caches.delete(c); })); }) : Promise.resolve();
+          Promise.all([sw, cc]).then(function () { location.reload(); }, function () { location.reload(); });
+        });
       };
     }, 10000);
   </script>

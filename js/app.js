@@ -504,8 +504,7 @@ function puerta() {
       let info;
       try { info = await consultarAcceso(sesion); }
       catch (e) { return cambiarPantalla(() => vistaSinConexion(raiz, enPalabras(e), { alListo: comprobar, alSalir: cerrar })); }
-      if (!info.acceso) return cambiarPantalla(() => vistaBloqueo(raiz, info, { alListo: comprobar, alSalir: cerrar }));
-      cuenta = info;
+      cuenta = info;   // sin pago la app abre igual, solo para mirar (ponerPausa, más abajo)
       // Aparato o dirección nueva sin ninguna persona: primero se bajan sus datos de la nube (paciente, doctora o dueño). Si no se puede, no se sigue:
       // empezar en blanco haría que la primera subida borrara la copia buena de la nube.
       if (!(await BD.todos('atletas')).length) {
@@ -518,12 +517,36 @@ function puerta() {
         } catch (e) { return cambiarPantalla(() => vistaSinConexion(raiz, enPalabras(e), { alListo: comprobar, alSalir: cerrar })); }
       }
       document.getElementById('cab-cuenta').hidden = false;
+      if (!info.acceso) ponerPausa(info, cerrar);
       renovarAvisos();
       ponerGlobo(0);
       pasar();
     };
     comprobar();
   });
+}
+
+// ⏸️ Acceso en pausa (clienta sin pago): la app abre y se ve todo, pero no se guarda nada nuevo.
+// Franja fija arriba con "Ponerme al día" (WhatsApp a su doctora, código, volver a comprobar).
+let avisoPausa = 0;
+function ponerPausa(info, cerrar) {
+  BD.ponerSoloLectura(() => {
+    if (Date.now() - avisoPausa > 4000) { avisoPausa = Date.now(); aviso('⏸️ Tu acceso está en pausa: puedes mirar, pero no se guarda nada nuevo.', 'error'); }
+    return true;
+  });
+  const franja = document.createElement('div');
+  franja.className = 'pausa-acceso';
+  franja.innerHTML = `<span>⏸️ ${info.vencioSinConexion ? 'Conéctate a internet para comprobar tu cuenta' : 'Acceso en pausa · puedes mirar, no anotar'}</span>
+    <button type="button" class="btn mini">Ponerme al día</button>`;
+  franja.querySelector('button').onclick = () => {
+    const ir = () => cambiarPantalla(() => vistaBloqueo(raiz, info, {
+      alListo: () => location.reload(),
+      alSalir: async () => { await cerrar(); location.reload(); },
+      alVolver: () => (actual ? abrir(actual) : inicio()),
+    }));
+    guardia ? guardia(ir) : ir();
+  };
+  nav.after(franja);
 }
 
 // Botón de la cabecera, con los mensajes sin leer de la clienta
@@ -593,14 +616,15 @@ async function mostrarCuenta() {
   });
 }
 
-// Con la app abierta se vuelve a comprobar al regresar a ella y cada 6 horas: si el pago venció, se cierra
+// Con la app abierta se vuelve a comprobar al regresar a ella y cada 6 horas: si el pago venció o llegó, se recarga
 let ultimaRevision = Date.now();
 async function revisarAcceso() {
-  if (!cuenta || Date.now() - ultimaRevision < 6 * 3600e3) return;
+  // En pausa se comprueba cada vez que vuelve a la app, para que se abra sola en cuanto pague
+  if (!cuenta || (cuenta.acceso && Date.now() - ultimaRevision < 6 * 3600e3)) return;
   ultimaRevision = Date.now();
   const sesion = await sesionActual();
   const info = sesion && await consultarAcceso(sesion).catch(() => null);
-  if (!sesion || (info && !info.acceso)) location.reload();
+  if (!sesion || (info && info.acceso !== cuenta.acceso)) location.reload();
   else if (info) cuenta = info;
 }
 

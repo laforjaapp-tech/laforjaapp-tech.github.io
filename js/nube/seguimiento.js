@@ -17,6 +17,7 @@ const ALMACENES = ['atletas', 'mediciones', 'evaluaciones', 'retos', 'sesiones',
 const POR_ENVIO = 300;
 const ESPERA_MS = 20000;
 const PAUSA_MS = 30000;   // tras un cambio se espera un poco: así varios cambios seguidos salen juntos
+const REINTENTO_MS = 120000;   // si la subida falla, se vuelve a intentar sola a los 2 minutos
 const BORRADOS = 'la-forja-nube-borrados';
 const MENSAJE_AVISADO = 'la-forja-mensaje-avisado';
 
@@ -113,12 +114,19 @@ async function subirAhora() {
 export function subir() {
   clearTimeout(temporizador); temporizador = null;
   if (subiendo) { otraVez = true; return subiendo; }
-  subiendo = subirAhora().then(() => true, e => { console.warn('Seguimiento: no se pudo subir', e); return false; }).finally(() => {
+  subiendo = subirAhora().then(() => true, e => {
+    console.warn('Seguimiento: no se pudo subir', e);
+    // Lo anotado sigue guardado en el teléfono: se reintenta solo cada 2 minutos hasta que la nube responda
+    if (!temporizador) temporizador = setTimeout(subir, REINTENTO_MS);
+    return false;
+  }).finally(() => {
     subiendo = null;
     if (otraVez) { otraVez = false; subir(); }
   });
   return subiendo;
 }
+// Al volver el internet se sube enseguida lo que quedó pendiente
+addEventListener('online', () => { if (estado?.atletaId) subir(); });
 
 function alCambiar(tipo, almacen, ids) {
   if (almacen === 'ajustes' || !estado?.atletaId) return;

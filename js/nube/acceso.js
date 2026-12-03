@@ -1,4 +1,5 @@
-// Cuenta y permiso de uso. Regla del dueño: la clienta usa LA FORJA solo mientras tenga pagado;
+// Cuenta y permiso de uso. Regla del dueño: la clienta usa LA FORJA solo mientras tenga pagado (sin pago la app
+// abre igual, solo para mirar: ver ponerPausa en app.js);
 // dueño y doctoras siempre. Sin internet se usa la última comprobación, como mucho de hace DIAS_SIN_CONEXION días.
 
 import { nube, limiteDeEspera } from './cliente.js';
@@ -24,11 +25,13 @@ export const enPalabras = e => {
   const m = String(e?.message || e || '');
   return ERRORES.find(([re]) => re.test(m))?.[1] || m || 'Algo salió mal. Vuelve a intentar.';
 };
-const esSinConexion = e => !navigator.onLine || /fetch|network|timeout|abort/i.test(String(e?.message || e || ''));
+// Sin internet, o el servidor de la nube falló (error 500 o más, caída, mantenimiento): se trata igual,
+// con la última comprobación guardada. Un "no" de verdad del servidor (sin permiso, sin pago) no entra aquí.
+const esSinConexion = e => !navigator.onLine || e?.status >= 500 || /fetch|network|timeout|abort/i.test(String(e?.message || e || ''));
 
 async function llamar(fn, args) {
-  const { data, error } = await nube.rpc(fn, args).abortSignal(limiteDeEspera(ESPERA_MS));
-  if (error) throw error;
+  const { data, error, status } = await nube.rpc(fn, args).abortSignal(limiteDeEspera(ESPERA_MS));
+  if (error) throw Object.assign(error, { status });
   return data;
 }
 
@@ -60,11 +63,13 @@ export async function consultarAcceso(sesion) {
     guardar({ ...info, verificado: hoyISO() });
     return info;
   } catch (e) {
+    // Regla del dueño (3 dic 2026): pase lo que pase, la app abre. Si no se pudo comprobar la cuenta
+    // (sin internet, nube caída u otro error), se usa la última comprobación guardada de esta misma cuenta.
     const g = leer();
-    if (!esSinConexion(e) || g?.cuenta !== sesion.user.id) throw e;
+    if (g?.cuenta !== sesion.user.id) throw e;
     const dias = (Date.parse(hoyISO()) - Date.parse(g.verificado)) / 864e5;
     const acceso = dias <= DIAS_SIN_CONEXION && (g.rol !== 'clienta' || (g.hasta && g.hasta >= hoyISO()));
-    return { ...g, acceso, sinConexion: true, vencioSinConexion: !acceso && dias > DIAS_SIN_CONEXION };
+    return { ...g, acceso, sinConexion: esSinConexion(e), vencioSinConexion: !acceso && dias > DIAS_SIN_CONEXION };
   }
 }
 

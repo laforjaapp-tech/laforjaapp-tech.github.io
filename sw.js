@@ -1,5 +1,5 @@
 // Permite usar la app sin internet. Al cambiar archivos, subir VERSION para renovar la copia.
-const VERSION = 'la-forja-v13';
+const VERSION = 'la-forja-v15';
 // Lista generada con todos los archivos de la app (incluye los modelos 3D y la librería three)
 const ARCHIVOS = [
   './', 'index.html', 'manifest.webmanifest', 'css/estilos.css', 'icons/forja-192.png', 'icons/forja-512.png', 'icons/forja-maskable-512.png', 'icons/forja.svg',
@@ -40,7 +40,9 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 
-// Primero la red (para recibir mejoras), y si no hay conexión o tarda más de 3 s, la copia guardada.
+// Primero la red (para recibir mejoras), y si no hay conexión, tarda más de 3 s o el SERVIDOR FALLA
+// (archivo que no existe, error, página rota), la copia guardada en el teléfono: la app abre igual y se trabaja normal.
+// Si a una versión nueva le falta algún archivo, no se instala (addAll falla) y el teléfono sigue con la anterior completa.
 // Los archivos propios se piden siempre comprobando con el servidor (no-cache): así nunca se mezclan piezas de versiones distintas.
 // Solo se guardan respuestas buenas (nunca un error ni la página de inicio de sesión de un wifi público).
 self.addEventListener('fetch', e => {
@@ -51,13 +53,17 @@ self.addEventListener('fetch', e => {
     return r;
   });
   e.respondWith((async () => {
-    const guardada = await caches.match(e.request);
+    // La página de inicio se reconoce aunque lleve algo detrás del "?" (enlaces de WhatsApp, avisos)
+    const guardada = await caches.match(e.request, { ignoreSearch: e.request.mode === 'navigate' });
     if (!guardada) return pedir().catch(() => Response.error());
     // Los modelos 3D solo cambian cuando cambia la versión: con copia guardada se usan al instante (sin volver a bajarlos)
     if (url.pathname.endsWith('.glb')) return guardada;
-    // Lo demás: se espera la red un máximo de 3 s
+    // Lo demás: se espera la red un máximo de 3 s, y solo se usa si respondió bien
     const limite = new Promise(r => setTimeout(() => r(null), 3000));
-    try { return (await Promise.race([pedir(), limite])) || guardada; } catch { return guardada; }
+    try {
+      const r = await Promise.race([pedir(), limite]);
+      return r && r.ok ? r : guardada;
+    } catch { return guardada; }
   })());
 });
 

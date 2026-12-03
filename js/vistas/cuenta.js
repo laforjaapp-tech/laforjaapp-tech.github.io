@@ -122,15 +122,16 @@ const htmlCodigo = () => `<form id="cb-form" class="nota">
     <div class="navegacion"><span></span><button type="submit" class="btn" id="cb-ir">Activar mi acceso</button></div>
   </form>`;
 
-export function vistaBloqueo(raiz, info, { alListo, alSalir }) {
+export function vistaBloqueo(raiz, info, { alListo, alSalir, alVolver }) {
   const vencida = info.hasta && info.rol === 'clienta';
   const wa = vencida && whatsapp(info.doctora_tel, `Hola, ${info.doctora || 'doctora'}. Quiero ponerme al día con mi pago de LA FORJA.`);
   raiz.innerHTML = `<section class="pantalla">
+    <div class="navegacion"><button type="button" class="btn sec mini" id="cb-volver">← Volver a la app</button><span></span></div>
     <h1>${info.vencioSinConexion ? 'Necesitas internet' : vencida ? 'Tu acceso está en pausa' : 'Activa tu acceso'}</h1>
     ${info.vencioSinConexion
       ? '<p class="subtitulo">Hace más de una semana que LA FORJA no comprueba tu cuenta. Conéctate a internet y toca "Volver a comprobar".</p>'
       : vencida
-        ? `<p class="subtitulo">Tu acceso venció el <strong>${esc(fecha(info.hasta))}</strong>. Tus datos siguen guardados. Cuando te pongas al día con ${esc(info.doctora || 'tu doctora')}, LA FORJA se abre de nuevo sola.</p>
+        ? `<p class="subtitulo">Tu acceso venció el <strong>${esc(fecha(info.hasta))}</strong>. Tus datos siguen guardados y puedes mirarlos. Cuando te pongas al día con ${esc(info.doctora || 'tu doctora')}, podrás anotar de nuevo.</p>
            ${wa ? `<div class="navegacion"><span></span><a class="btn" href="${wa}" target="_blank" rel="noopener">💬 Escribirle por WhatsApp</a></div>` : ''}`
         : `<p class="subtitulo">Hola${info.nombre ? ', ' + esc(info.nombre) : ''}. Para usar LA FORJA necesitas el código que te da tu doctora cuando pagas tu mensualidad.</p>
            ${htmlCodigo()}`}
@@ -141,6 +142,7 @@ export function vistaBloqueo(raiz, info, { alListo, alSalir }) {
   </section>`;
   raiz.querySelector('#cb-salir').onclick = alSalir;
   raiz.querySelector('#cb-otra').onclick = alListo;
+  raiz.querySelector('#cb-volver').onclick = alVolver;
   const form = raiz.querySelector('#cb-form');
   if (form) form.onsubmit = e => {
     e.preventDefault();
