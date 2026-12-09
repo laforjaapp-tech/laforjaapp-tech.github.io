@@ -40,6 +40,7 @@ import { fmtPasos } from './motor/pasos.js';
 // Cuenta en la nube: sin pago vigente no se entra
 import { sesionActual, consultarAcceso, salir, enPalabras, informarAvisos } from './nube/acceso.js';
 import { tocaMostrarPedido, mostrarPedidoAvisos } from './ui/pedidoAvisos.js';
+import { revisarAvisoPago } from './ui/avisoPago.js';
 import { vistaEntrar, vistaBloqueo, vistaSinConexion, vistaCuenta } from './vistas/cuenta.js';
 import * as Seguimiento from './nube/seguimiento.js';
 import { estadoAvisos, activarAvisos, renovarAvisos, apagarAvisos, callarAlarma } from './nube/avisos.js';
@@ -557,6 +558,7 @@ function ponerGlobo(sinLeer) {
 // Clienta: mensajes de su doctora, ajustes de su plan y sus recetas (al abrir, al volver a la app y cada 5 minutos)
 async function revisarNovedades() {
   if (cuenta?.rol !== 'clienta') return;
+  if (!guardia) revisarAvisoPago(cuenta, cuenta.hoy || hoyISO());   // 📅 reservar cita: antes y después de vencer el pago
   const [n, r] = await Promise.all([Seguimiento.revisarNovedades(), bajarRecetas()]);
   if (n) {
     ponerGlobo(n.sinLeer);

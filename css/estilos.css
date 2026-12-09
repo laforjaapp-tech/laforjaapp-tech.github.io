@@ -1319,3 +1319,13 @@ input:focus, textarea:focus { outline: none; border-color: var(--brasa); box-sha
   margin: 10px auto 0; width: min(760px, calc(100% - 24px)); padding: 8px 12px;
   background: var(--superficie-2); border: 1px solid var(--brasa); border-radius: 12px; font-size: 0.92rem;
 }
+
+/* 📅 Aviso de pago y cita de seguimiento (ui/avisoPago.js) */
+.modal.aviso-pago { border: 2px solid rgba(var(--acento-rgb), 0.7); }
+.modal.aviso-pago h2 { margin-top: 0; }
+.aviso-pago-pasos { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 10px; }
+.aviso-pago-pasos li { display: flex; align-items: flex-start; gap: 12px; }
+.aviso-pago-pasos li > span { flex: 0 0 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: rgba(var(--acento-rgb), 0.18); border: 1px solid rgba(var(--acento-rgb), 0.7); }
+.aviso-pago-pasos li > div { padding-top: 4px; }
+.aviso-pago-frase { font-weight: 700; text-align: center; margin: 12px 0 0; }
+.modal.aviso-pago a.btn { text-decoration: none; }
