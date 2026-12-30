@@ -53,13 +53,15 @@ export async function vistaRecetasDoctora(raiz, { alVolver }) {
   if (!recetas.length) { caja.innerHTML = '<p class="nota">Todavía no tienes recetas. Empieza con una foto.</p>'; return; }
   caja.innerHTML = `<div class="rc-lista">${recetas.map(r => { const d = r.datos; return `<article class="nota rc-tarjeta" data-receta="${r.id}">
       <h3>${esc(d.nombre)}</h3>
+      ${r.propia === false ? `<p class="ayuda">De ${esc(String(r.autor || 'otro doctor').replace(/\s+/g, ' ').trim())} · solo los dueños la ven</p>` : ''}
       <p>${esc(d.tipos.map(t => tipoComida(t).etiqueta).join(' · '))}${d.porciones ? ` · ${d.porciones} porciones` : ''}${d.minutos ? ` · ⏱ ${d.minutos} min` : ''}</p>
       <p class="rc-nutri">${esc(resumenNutricion(d))}</p>
       <p class="ayuda">${r.clientas.length ? `Asignada a ${r.clientas.length} clienta${r.clientas.length === 1 ? '' : 's'}` : 'Sin asignar'}</p>
-      <div class="botones-fila"><button type="button" class="btn mini" data-asignar>👥 Asignar</button><button type="button" class="btn mini sec" data-editar>Editar</button><button type="button" class="btn mini sec" data-borrar>Borrar</button></div>
+      <div class="botones-fila"><button type="button" class="btn mini" data-asignar>👥 Asignar</button>${r.propia === false ? '' : '<button type="button" class="btn mini sec" data-editar>Editar</button><button type="button" class="btn mini sec" data-borrar>Borrar</button>'}</div>
     </article>`; }).join('')}</div>`;
   caja.querySelectorAll('[data-receta]').forEach(t => {
     const r = recetas.find(x => x.id === t.dataset.receta);
+    if (r.propia === false) { t.querySelector('[data-asignar]').onclick = () => vistaAsignar(raiz, { receta: r, clientas, alListo: volver }); return; }   // la receta es de otro doctor: se ve y se asigna, no se cambia
     t.querySelector('[data-editar]').onclick = () => vistaEditorReceta(raiz, { id: r.id, receta: completarBorrador(r.datos), alListo: volver });
     t.querySelector('[data-asignar]').onclick = () => vistaAsignar(raiz, { receta: r, clientas, alListo: volver });
     t.querySelector('[data-borrar]').onclick = async () => {

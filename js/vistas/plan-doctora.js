@@ -263,8 +263,13 @@ export function pintarPlanDoctora(cuerpo, { r, clienta, nombre, alGuardado }) {
   }
 
   // ---------- Dietas: listas y suyas ----------
+  // Los dueños reciben también las de los otros doctores (propia: false, con su autor); un doctor solo recibe las suyas
+  const propias = () => dietas.filter(d => d.propia !== false);
+  const ajenas = () => dietas.filter(d => d.propia === false);
+  const limpiarNombre = t => String(t || '').replace(/\s+/g, ' ').trim();
   function verDietas() {
     const tarjeta = (d, clave, suya = false) => `<div class="nota pd-dieta"><p><strong>${d.icono || '🗂️'} ${esc(d.nombre)}</strong>${sugeridas.includes(d.id) ? ' <span class="pd-sugerida">Sugerida por su evaluación</span>' : ''}</p>
+      ${d.propia === false ? `<p class="ayuda">De ${esc(limpiarNombre(d.autor) || 'otro doctor')}</p>` : ''}
       <p class="ayuda">${esc(d.resumen || resumenPlan(d.datos))}</p>
       <div class="botones-fila"><button type="button" class="btn mini" data-usar="${esc(clave)}">Usar</button>${suya ? `<button type="button" class="btn mini sec" data-borrar-dieta="${esc(d.id)}">Borrar</button>` : ''}</div></div>`;
     const base = [...DIETAS_BASE].sort((a, b) => sugeridas.includes(b.id) - sugeridas.includes(a.id));
@@ -274,7 +279,8 @@ export function pintarPlanDoctora(cuerpo, { r, clienta, nombre, alGuardado }) {
       <h2 id="pd-d-t">📋 Dietas</h2>
       <p class="ayuda">Se suma a lo que ya tiene el plan: las cifras de la dieta mandan, de los límites queda el más estricto y los alimentos se juntan. Revisa y ajusta antes de enviar.</p>
       <h3>Tus dietas</h3>
-      ${dietas.length ? dietas.map(d => tarjeta(d, `suya:${d.id}`, true)).join('') : '<p class="ayuda">Todavía no tienes dietas guardadas. Arma un plan y toca "Guardar como dieta mía" para usarlo con otras clientas.</p>'}
+      ${propias().length ? propias().map(d => tarjeta(d, `suya:${d.id}`, true)).join('') : '<p class="ayuda">Todavía no tienes dietas guardadas. Arma un plan y toca "Guardar como dieta mía" para usarlo con otras clientas.</p>'}
+      ${ajenas().length ? `<h3>Dietas de los otros doctores</h3><p class="ayuda">Solo los dueños de LA FORJA las ven. Los doctores no ven las tuyas.</p>${ajenas().map(d => tarjeta(d, `suya:${d.id}`)).join('')}` : ''}
       <h3>Dietas listas</h3>
       ${base.map(d => tarjeta(d, `base:${d.id}`)).join('')}
       <div class="acciones"><button type="button" class="btn mini sec" data-cero>Empezar de cero</button><button type="button" class="btn mini sec" data-cerrar>Cerrar</button></div></div>`;
@@ -307,7 +313,7 @@ export function pintarPlanDoctora(cuerpo, { r, clienta, nombre, alGuardado }) {
     const nombreDieta = await pedirTexto({ titulo: '💾 Guardar como dieta mía', etiqueta: 'Nombre de la dieta', valor: plan.dieta,
       ayuda: 'Se guarda todo el plan (cifras, límites, alimentos, menú y nota) para usarlo con otras clientas.' });
     if (!nombreDieta) return;
-    const igual = dietas.find(d => d.nombre.toLowerCase() === nombreDieta.toLowerCase());
+    const igual = propias().find(d => d.nombre.toLowerCase() === nombreDieta.toLowerCase());
     if (igual && !(await confirmar(`Ya tienes una dieta "${igual.nombre}". ¿Reemplazarla con este plan?`))) return;
     try {
       const id = await N.guardarDieta(igual?.id, nombreDieta, datosParaGuardar(plan));

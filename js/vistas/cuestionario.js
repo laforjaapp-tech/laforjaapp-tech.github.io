@@ -3,7 +3,7 @@
 // Por dentro el peso va en kg y la estatura en cm (lo que usa el motor); en pantalla, en lo que elija la persona.
 
 import * as C from '../datos/catalogos.js';
-import { esc, leerRuta, ponerRuta } from '../ui/componentes.js';
+import { esc, leerRuta, ponerRuta, confirmar } from '../ui/componentes.js';
 import { evaluarRiesgo } from '../motor/seguridad.js';
 import { hablar, callar, configurarVoz, vozActiva, vozDisponible } from '../ui/voz.js';
 import { htmlQuien } from '../ui/equipo.js';
@@ -362,7 +362,7 @@ export function vistaCuestionario(raiz, atleta, { guardar, alTerminar, alSalir, 
       });
       c.querySelectorAll('[data-fijar]').forEach(b => b.onclick = () => { inp.value = b.dataset.fijar; vibrar(10); });
       inp.addEventListener('focus', () => inp.select());
-      raiz.querySelector('#cq-listo').onclick = () => {
+      raiz.querySelector('#cq-listo').onclick = async () => {
         const n = U.leerNumero(inp.value);
         if (p.tipo === 'edad') {
           if (!n || n < 14 || n > 100) return fallo('Revisa tu edad: entre 14 y 100 años.');
@@ -370,7 +370,10 @@ export function vistaCuestionario(raiz, atleta, { guardar, alTerminar, alSalir, 
         } else if (p.tipo === 'peso') {
           const u = a.unidades.peso, [mi, ma] = U.RANGO_PESO[u];
           if (!n || n < mi || n > ma) return fallo(`Revisa tu peso: entre ${mi} y ${ma} ${u === 'lb' ? 'libras' : 'kilos'}.`);
-          ponerValor(p, a, U.kgDe(n, u));
+          // Mismo aviso que "Registrar medición": un cambio de más del 15 % suele ser un error al escribir. Solo pregunta, no bloquea.
+          const kgNuevo = U.kgDe(n, u), kgAntes = a.personal.peso;
+          if (kgAntes && Math.abs(kgNuevo - kgAntes) / kgAntes > 0.15 && !(await confirmar(`¿Seguro? Tu peso pasaría de ${U.fmtPeso(kgAntes, a)} a ${U.fmtPeso(kgNuevo, a)}. Revisa que esté en ${u === 'lb' ? 'libras' : 'kilos'}.`))) return;
+          ponerValor(p, a, kgNuevo);
         } else {
           if (!n || n < U.RANGO_CM[0] || n > U.RANGO_CM[1]) return fallo('Revisa tu estatura: entre 120 y 230 centímetros.');
           ponerValor(p, a, Math.round(n));
